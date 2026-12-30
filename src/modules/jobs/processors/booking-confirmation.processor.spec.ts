@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BookingConfirmationProcessor } from './booking-confirmation.processor';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { BookingConfirmationService } from '../../orders/booking-confirmation.service';
+import { BookingConfirmationProducer } from '../producers/booking-confirmation.producer';
 import { Job } from 'bullmq';
 
 function makeJob(name: string, data: Record<string, unknown>): Job {
@@ -9,21 +10,23 @@ function makeJob(name: string, data: Record<string, unknown>): Job {
 
 describe('BookingConfirmationProcessor', () => {
   let processor: BookingConfirmationProcessor;
-  let prisma: {
-    order: { updateMany: jest.Mock };
-  };
+  let bookingConfirmation: { handleTimeout: jest.Mock };
+  let producer: { scheduleConfirmationTimeout: jest.Mock };
 
   beforeEach(async () => {
-    prisma = {
-      order: {
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-      },
+    bookingConfirmation = { handleTimeout: jest.fn() };
+    producer = {
+      scheduleConfirmationTimeout: jest.fn().mockResolvedValue(undefined),
     };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BookingConfirmationProcessor,
-        { provide: PrismaService, useValue: prisma },
+        {
+          provide: BookingConfirmationService,
+          useValue: bookingConfirmation,
+        },
+        { provide: BookingConfirmationProducer, useValue: producer },
       ],
     }).compile();
 
@@ -32,47 +35,57 @@ describe('BookingConfirmationProcessor', () => {
     );
   });
 
+  const jobData = { orderId: 'order-1', tenantId: 'tenant-1' };
+
   describe('process — confirmation-timeout', () => {
-    const jobData = { orderId: 'order-1', tenantId: 'tenant-1' };
-
-    it('should auto-cancel a pending order when timeout fires', async () => {
-      prisma.order.updateMany.mockResolvedValue({ count: 1 });
-
-      await processor.process(makeJob('confirmation-timeout', jobData));
-
-      expect(prisma.order.updateMany).toHaveBeenCalledWith({
-        where: {
-          id: 'order-1',
-          tenantId: 'tenant-1',
-          status: 'BOOKED_PENDING_CONFIRMATION',
-        },
-        data: {
-          status: 'CANCELLED',
-          cancellationReason: 'Auto-cancelled: confirmation timeout',
-        },
+    it('logs when outcome is cancelled', async () => {
+      bookingConfirmation.handleTimeout.mockResolvedValue({
+        outcome: 'cancelled',
       });
-    });
-
-    it('should call updateMany even when no matching orders (returns count 0)', async () => {
-      prisma.order.updateMany.mockResolvedValue({ count: 0 });
 
       await processor.process(makeJob('confirmation-timeout', jobData));
 
-      expect(prisma.order.updateMany).toHaveBeenCalledTimes(1);
-    });
-
-    it('should use both orderId and tenantId in the where clause for tenant isolation', async () => {
-      await processor.process(makeJob('confirmation-timeout', jobData));
-
-      expect(prisma.order.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            id: 'order-1',
-            tenantId: 'tenant-1',
-            status: 'BOOKED_PENDING_CONFIRMATION',
-          }),
-        }),
+      expect(bookingConfirmation.handleTimeout).toHaveBeenCalledWith(
+        'tenant-1',
+        'order-1',
       );
+      expect(producer.scheduleConfirmationTimeout).not.toHaveBeenCalled();
+    });
+
+    it('reschedules when outcome is postponed', async () => {
+      const deadline = new Date('2027-01-12T06:30:00Z');
+      bookingConfirmation.handleTimeout.mockResolvedValue({
+        outcome: 'postponed',
+        deadline,
+      });
+
+      await processor.process(makeJob('confirmation-timeout', jobData));
+
+      expect(producer.scheduleConfirmationTimeout).toHaveBeenCalledWith(
+        'order-1',
+        'tenant-1',
+        deadline,
+      );
+    });
+
+    it('does nothing when outcome is skipped', async () => {
+      bookingConfirmation.handleTimeout.mockResolvedValue({
+        outcome: 'skipped',
+      });
+
+      await processor.process(makeJob('confirmation-timeout', jobData));
+
+      expect(producer.scheduleConfirmationTimeout).not.toHaveBeenCalled();
+    });
+
+    it('propagates errors from handleTimeout', async () => {
+      bookingConfirmation.handleTimeout.mockRejectedValue(
+        new Error('Order was changed by another request'),
+      );
+
+      await expect(
+        processor.process(makeJob('confirmation-timeout', jobData)),
+      ).rejects.toThrow('Order was changed by another request');
     });
   });
 
@@ -81,11 +94,7 @@ describe('BookingConfirmationProcessor', () => {
       await expect(
         processor.process(makeJob('unknown-job', { tenantId: 'tenant-1' })),
       ).resolves.toBeUndefined();
-    });
-
-    it('should not query the database for unknown job names', async () => {
-      await processor.process(makeJob('unknown-job', {}));
-      expect(prisma.order.updateMany).not.toHaveBeenCalled();
+      expect(bookingConfirmation.handleTimeout).not.toHaveBeenCalled();
     });
   });
 });

@@ -64,6 +64,7 @@ describe('EmailService', () => {
           scheduledDate: '2026-03-15T10:00:00Z',
           services: ['Exterior Wash'],
           totalPrice: '25.00',
+          isPendingConfirmation: false,
         }),
       ).resolves.toBeUndefined();
     });
@@ -137,6 +138,7 @@ describe('EmailService', () => {
         scheduledDate: '2026-03-15T10:00:00Z',
         services: ['Exterior Wash', 'Interior Clean'],
         totalPrice: '45.00',
+        isPendingConfirmation: false,
       });
 
       expect(mockSend).toHaveBeenCalledTimes(1);
@@ -146,6 +148,25 @@ describe('EmailService', () => {
         subject: 'Order #12345678 Confirmed — WashFlow',
         html: expect.stringContaining('Order Confirmed'),
       });
+    });
+
+    it('sendOrderConfirmation uses awaiting subject when pending', async () => {
+      await service.sendOrderConfirmation('user@example.com', {
+        orderNumber: '12345678',
+        clientName: 'John Doe',
+        vehicleInfo: 'Toyota Camry ABC123',
+        scheduledDate: '2026-03-15T10:00:00Z',
+        services: ['Exterior Wash'],
+        totalPrice: '25.00',
+        isPendingConfirmation: true,
+      });
+
+      expect(mockSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subject: 'Order #12345678 Awaiting Confirmation — WashFlow',
+          html: expect.stringContaining('Awaiting Confirmation'),
+        }),
+      );
     });
 
     it('sendStatusUpdate calls resend.emails.send', async () => {

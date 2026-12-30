@@ -64,6 +64,7 @@ export class NotificationProcessor extends WorkerHost {
         }),
         services: order.services.map((s) => s.service.name),
         totalPrice: order.totalPrice.toString(),
+        isPendingConfirmation: order.status === 'BOOKED_PENDING_CONFIRMATION',
       });
     } catch (error) {
       this.logger.error(

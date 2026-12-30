@@ -88,11 +88,10 @@ export class EmailService {
     data: OrderConfirmationData,
   ): Promise<void> {
     const html = orderConfirmationTemplate(data);
-    await this.send(
-      to,
-      `Order #${data.orderNumber} Confirmed — WashFlow`,
-      html,
-    );
+    const subject = data.isPendingConfirmation
+      ? `Order #${data.orderNumber} Awaiting Confirmation — WashFlow`
+      : `Order #${data.orderNumber} Confirmed — WashFlow`;
+    await this.send(to, subject, html);
   }
 
   async sendStatusUpdate(to: string, data: StatusUpdateData): Promise<void> {

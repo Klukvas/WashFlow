@@ -1024,6 +1024,76 @@ describe('OrdersService', () => {
         ),
       ).rejects.toThrow(NotFoundException);
     });
+
+    it('applies expected state when userId is null and dispatches events', async () => {
+      const updatedAt = new Date('2027-01-11T10:00:00.000Z');
+      const order = makeOrder({
+        status: 'BOOKED_PENDING_CONFIRMATION',
+        updatedAt,
+      });
+      mockTx.order.findFirst.mockResolvedValue(order);
+      mockTx.order.update.mockResolvedValue(
+        makeOrder({ status: 'CANCELLED', updatedAt: new Date() }),
+      );
+      const dto = makeUpdateDto('CANCELLED', 'timeout');
+
+      await service.updateStatus(TENANT_ID, ORDER_ID, dto, null, null, {
+        status: 'BOOKED_PENDING_CONFIRMATION',
+        updatedAt,
+      });
+
+      expect(mockTx.order.update).toHaveBeenCalled();
+      expect(eventDispatcher.dispatch).toHaveBeenCalledTimes(2);
+      const statusEvent: OrderStatusChangedEvent =
+        eventDispatcher.dispatch.mock.calls[0][0];
+      expect(statusEvent.payload.userId).toBeNull();
+    });
+
+    it('throws ConflictException when updatedAt differs from expected', async () => {
+      const order = makeOrder({
+        status: 'BOOKED_PENDING_CONFIRMATION',
+        updatedAt: new Date('2027-01-11T10:00:00.000Z'),
+      });
+      mockTx.order.findFirst.mockResolvedValue(order);
+
+      await expect(
+        service.updateStatus(
+          TENANT_ID,
+          ORDER_ID,
+          makeUpdateDto('CANCELLED'),
+          USER_ID,
+          null,
+          {
+            status: 'BOOKED_PENDING_CONFIRMATION',
+            updatedAt: new Date('2027-01-11T09:00:00.000Z'),
+          },
+        ),
+      ).rejects.toThrow(
+        new ConflictException('Order was changed by another request'),
+      );
+      expect(mockTx.order.update).not.toHaveBeenCalled();
+      expect(eventDispatcher.dispatch).not.toHaveBeenCalled();
+    });
+
+    it('throws ConflictException when status differs from expected', async () => {
+      const updatedAt = new Date('2027-01-11T10:00:00.000Z');
+      mockTx.order.findFirst.mockResolvedValue(
+        makeOrder({ status: 'BOOKED', updatedAt }),
+      );
+
+      await expect(
+        service.updateStatus(
+          TENANT_ID,
+          ORDER_ID,
+          makeUpdateDto('CANCELLED'),
+          USER_ID,
+          null,
+          { status: 'BOOKED_PENDING_CONFIRMATION', updatedAt },
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(mockTx.order.update).not.toHaveBeenCalled();
+      expect(eventDispatcher.dispatch).not.toHaveBeenCalled();
+    });
   });
 
   // =========================================================================

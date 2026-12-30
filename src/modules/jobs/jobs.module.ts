@@ -7,9 +7,11 @@ import { NotificationProcessor } from './processors/notification.processor';
 import { AnalyticsProcessor } from './processors/analytics.processor';
 import { BookingConfirmationProcessor } from './processors/booking-confirmation.processor';
 import { JobsSubscriber } from './jobs.subscriber';
+import { OrdersModule } from '../orders/orders.module';
 
 @Module({
   imports: [
+    OrdersModule,
     BullModule.registerQueue({ name: 'notifications' }),
     BullModule.registerQueue({ name: 'analytics' }),
     BullModule.registerQueue({ name: 'booking-confirmations' }),

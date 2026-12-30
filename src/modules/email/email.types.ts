@@ -5,6 +5,7 @@ export interface OrderConfirmationData {
   scheduledDate: string;
   services: string[];
   totalPrice: string;
+  isPendingConfirmation: boolean;
 }
 
 export interface StatusUpdateData {

@@ -69,6 +69,7 @@ describe('NotificationProcessor', () => {
   it('should send order confirmation email when order and client email exist', async () => {
     const order = {
       id: 'abc12345-long-id',
+      status: 'BOOKED_PENDING_CONFIRMATION',
       client: { email: 'test@example.com', firstName: 'John', lastName: 'Doe' },
       vehicle: { make: 'Toyota', model: 'Camry', licensePlate: 'AB1234' },
       scheduledStart: new Date('2026-01-15T10:00:00Z'),
@@ -89,7 +90,33 @@ describe('NotificationProcessor', () => {
         orderNumber: 'abc12345',
         clientName: 'John Doe',
         services: ['Car Wash'],
+        isPendingConfirmation: true,
       }),
+    );
+  });
+
+  it('should set isPendingConfirmation false for BOOKED orders', async () => {
+    const order = {
+      id: 'abc12345-long-id',
+      status: 'BOOKED',
+      client: { email: 'test@example.com', firstName: 'Jane', lastName: null },
+      vehicle: { make: 'Honda', model: null, licensePlate: null },
+      scheduledStart: new Date('2026-01-15T10:00:00Z'),
+      services: [{ service: { name: 'Wash' } }],
+      totalPrice: '50.00',
+    };
+    mockPrisma.order.findFirst.mockResolvedValueOnce(order);
+
+    await processor.process(
+      makeJob('order-confirmation', {
+        orderId: 'order-1',
+        tenantId: 'tenant-1',
+      }),
+    );
+
+    expect(mockEmailService.sendOrderConfirmation).toHaveBeenCalledWith(
+      'test@example.com',
+      expect.objectContaining({ isPendingConfirmation: false }),
     );
   });
 

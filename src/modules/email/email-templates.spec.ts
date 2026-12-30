@@ -140,6 +140,7 @@ describe('orderConfirmationTemplate', () => {
     scheduledDate: '2026-03-20 10:00',
     totalPrice: '$49.99',
     services: ['Exterior Wash', 'Interior Vacuum', 'Wax Coating'],
+    isPendingConfirmation: false,
   };
 
   let result: string;
@@ -181,6 +182,16 @@ describe('orderConfirmationTemplate', () => {
 
   it('renders the "Order Confirmed" heading', () => {
     expect(result).toContain('Order Confirmed');
+  });
+
+  it('renders awaiting confirmation copy when pending', () => {
+    const html = orderConfirmationTemplate({
+      ...BASE_DATA,
+      isPendingConfirmation: true,
+    });
+    expect(html).toContain('Awaiting Confirmation');
+    expect(html).not.toContain('Order Confirmed');
+    expect(html).not.toContain('has been confirmed');
   });
 
   it('renders a Services section heading', () => {

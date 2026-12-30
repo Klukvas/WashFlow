@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useBookingSelection } from '../utils/booking-selection';
-import { Check, Calendar, Wrench, User, CalendarPlus } from 'lucide-react';
+import { Check, Clock, Calendar, Wrench, User, CalendarPlus } from 'lucide-react';
 import type { BookingConfirmation } from '../types';
 import {
   usePublicServices,
@@ -219,11 +219,11 @@ export function PublicBookingPage() {
       <Card className="mx-auto max-w-lg">
         <CardContent className="py-8">
           <div className="mb-6 text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/10">
-              <Check className="h-8 w-8 text-success" />
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-warning/10">
+              <Clock className="h-8 w-8 text-warning" />
             </div>
-            <h2 className="mb-2 text-xl font-bold">{t('confirmedTitle')}</h2>
-            <p className="text-muted-foreground">{t('confirmedMessage')}</p>
+            <h2 className="mb-2 text-xl font-bold">{t('pendingTitle')}</h2>
+            <p className="text-muted-foreground">{t('pendingMessage')}</p>
           </div>
 
           <div className="space-y-3 rounded-md bg-muted/50 p-4">

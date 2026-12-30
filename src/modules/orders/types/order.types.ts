@@ -8,3 +8,9 @@ export const VALID_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   CANCELLED: [],
   NO_SHOW: [],
 };
+
+/** Guards a status change against edits made after the caller read the order. */
+export interface ExpectedOrderState {
+  status: OrderStatus;
+  updatedAt: Date;
+}

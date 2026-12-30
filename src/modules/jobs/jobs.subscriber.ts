@@ -3,6 +3,7 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { NotificationProducer } from './producers/notification.producer';
 import { AnalyticsProducer } from './producers/analytics.producer';
 import { BookingConfirmationProducer } from './producers/booking-confirmation.producer';
+import { BookingConfirmationService } from '../orders/booking-confirmation.service';
 import { EventType } from '../../common/events/event-types';
 import { DomainEvent } from '../../common/events/domain-event';
 
@@ -12,6 +13,7 @@ export class JobsSubscriber {
     private readonly notificationProducer: NotificationProducer,
     private readonly analyticsProducer: AnalyticsProducer,
     private readonly bookingProducer: BookingConfirmationProducer,
+    private readonly bookingConfirmation: BookingConfirmationService,
   ) {}
 
   @OnEvent(EventType.ORDER_CREATED)
@@ -26,14 +28,20 @@ export class JobsSubscriber {
       event.payload,
     );
 
-    // For web bookings, schedule confirmation timeout
     if (event.payload.source === 'WEB') {
-      await this.bookingProducer.scheduleConfirmationTimeout(
+      await this.scheduleConfirmationTimeout(
         event.payload.id as string,
         event.tenantId,
-        30, // 30 minutes to confirm
       );
     }
+  }
+
+  @OnEvent(EventType.ORDER_RESCHEDULED)
+  async onOrderRescheduled(event: DomainEvent) {
+    await this.scheduleConfirmationTimeout(
+      event.payload.orderId as string,
+      event.tenantId,
+    );
   }
 
   @OnEvent(EventType.ORDER_STATUS_CHANGED)
@@ -41,6 +49,20 @@ export class JobsSubscriber {
     await this.notificationProducer.sendStatusUpdate(
       event.payload.orderId as string,
       event.tenantId,
+    );
+  }
+
+  private async scheduleConfirmationTimeout(orderId: string, tenantId: string) {
+    const deadline = await this.bookingConfirmation.getDeadline(
+      tenantId,
+      orderId,
+    );
+    if (!deadline) return;
+
+    await this.bookingProducer.scheduleConfirmationTimeout(
+      orderId,
+      tenantId,
+      deadline,
     );
   }
 }

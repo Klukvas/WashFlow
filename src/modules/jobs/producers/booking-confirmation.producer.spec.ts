@@ -24,20 +24,44 @@ describe('BookingConfirmationProducer', () => {
     );
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   describe('scheduleConfirmationTimeout', () => {
-    it('should add confirmation-timeout job with correct delay', async () => {
-      await producer.scheduleConfirmationTimeout('order-1', 'tenant-1', 30);
+    it('should add confirmation-timeout job with delay until deadline', async () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2027-01-11T10:00:00Z'));
+      const deadline = new Date('2027-01-11T10:30:00Z');
+
+      await producer.scheduleConfirmationTimeout(
+        'order-1',
+        'tenant-1',
+        deadline,
+      );
+
       expect(queue.add).toHaveBeenCalledWith(
         'confirmation-timeout',
         { orderId: 'order-1', tenantId: 'tenant-1' },
-        expect.objectContaining({ delay: 30 * 60000, attempts: 3 }),
+        expect.objectContaining({
+          delay: 30 * 60_000,
+          attempts: 3,
+        }),
       );
     });
 
-    it('should calculate delay as timeoutMinutes * 60000 ms', async () => {
-      await producer.scheduleConfirmationTimeout('order-2', 'tenant-1', 15);
-      const callArgs = queue.add.mock.calls[0];
-      expect(callArgs[2].delay).toBe(15 * 60000);
+    it('should use delay 0 when deadline is in the past', async () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2027-01-11T11:00:00Z'));
+      const deadline = new Date('2027-01-11T10:30:00Z');
+
+      await producer.scheduleConfirmationTimeout(
+        'order-2',
+        'tenant-1',
+        deadline,
+      );
+
+      expect(queue.add.mock.calls[0][2].delay).toBe(0);
     });
   });
 });

@@ -154,7 +154,7 @@ test.describe('Booking Widget — Full Flow', () => {
 
     // ── Confirmation Page ──
 
-    await expect(page.getByText(/booking confirmed/i)).toBeVisible({
+    await expect(page.getByText(/awaiting confirmation/i)).toBeVisible({
       timeout: 15_000,
     });
 
