@@ -298,7 +298,7 @@ flowchart TB
 | Event key                       | Emitted by                                                      | Consumed by                                                                             |
 | ------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `order.created`                 | `OrdersService.create`                                          | `AuditSubscriber`, `RealtimeSubscriber`, `JobsSubscriber`                               |
-| `order.rescheduled`             | `OrdersService.reschedule`                                      | `AuditSubscriber`, `RealtimeSubscriber`; no job/notification handler |
+| `order.rescheduled`             | `OrdersService.reschedule`                                      | `AuditSubscriber`, `RealtimeSubscriber`, `JobsSubscriber` (confirmation timeout when still pending) |
 | `order.status_changed`          | `OrdersService.updateStatus`                                    | `AuditSubscriber`, `RealtimeSubscriber`, `JobsSubscriber`                               |
 | `order.cancelled`               | `OrdersService.updateStatus` when the new status is `CANCELLED` | `AuditSubscriber`, `RealtimeSubscriber`                                                 |
 | `order.updated`                 | declared in `EventType`, **no dispatch site in `src/`**         | —                                                                                       |
@@ -326,7 +326,7 @@ not assume a side effect exists without grepping for `@OnEvent`.
 | ----------------------- | ----------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `notifications`         | `NotificationProducer`        | `order-confirmation`, `status-update`, `booking-reminder`  | `attempts: 3`, exponential backoff 1 s (reminder: `attempts: 2` with a `delay`) |
 | `analytics`             | `AnalyticsProducer`           | `order-created`, `order-completed`                         | producer default                                                                |
-| `booking-confirmations` | `BookingConfirmationProducer` | confirmation timeout (30 min, only for `source === 'WEB'`) | `attempts: 3`, exponential backoff 5 s                                          |
+| `booking-confirmations` | `BookingConfirmationProducer` | confirmation timeout (30 branch working minutes; scheduled on `WEB` `order.created` and when a pending booking is rescheduled) | `attempts: 3`, exponential backoff 5 s                                          |
 
 `HealthModule` registers the same three queues so `BullMQHealthIndicator` can report on them.
 

@@ -176,7 +176,7 @@ test('unchanged context submits the chosen current slot', async ({ page }) => {
     .getByRole('button', { name: 'Confirm Booking', exact: true })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Booking Confirmed!' }),
+    page.getByRole('heading', { name: 'Awaiting confirmation' }),
   ).toBeVisible();
   expect(scenario.books).toHaveLength(1);
   expect(scenario.books[0]).toMatchObject({
@@ -286,7 +286,7 @@ test('a late previous-date response cannot replace a newer selected time', async
     .getByRole('button', { name: 'Confirm Booking', exact: true })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Booking Confirmed!' }),
+    page.getByRole('heading', { name: 'Awaiting confirmation' }),
   ).toBeVisible();
   expect(scenario.books).toHaveLength(1);
   expect(scenario.books[0]).toMatchObject({

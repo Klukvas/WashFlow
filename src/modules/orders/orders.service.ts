@@ -26,7 +26,10 @@ import { OrderQueryDto } from './dto/order-query.dto';
 import { OrderCreatedEvent } from './events/order-created.event';
 import { OrderStatusChangedEvent } from './events/order-status-changed.event';
 import { OrderCancelledEvent } from './events/order-cancelled.event';
-import { VALID_STATUS_TRANSITIONS } from './types/order.types';
+import {
+  ExpectedOrderState,
+  VALID_STATUS_TRANSITIONS,
+} from './types/order.types';
 import { paginatedResponse } from '../../common/utils/pagination.util';
 import { resolveBookingSettings } from '../../common/utils/booking-settings.util';
 import { reserveEmployee } from './employee-eligibility.util';
@@ -418,8 +421,9 @@ export class OrdersService {
     tenantId: string,
     orderId: string,
     dto: UpdateOrderStatusDto,
-    userId: string,
+    userId: string | null,
     branchId: string | null = null,
+    expected?: ExpectedOrderState,
   ) {
     const { order, updated } = await runReservationTransaction(
       this.prisma,
@@ -432,6 +436,14 @@ export class OrdersService {
               : { id: orderId, tenantId, deletedAt: null },
         });
         if (!current) throw new NotFoundException('Order not found');
+
+        if (
+          expected &&
+          (current.status !== expected.status ||
+            current.updatedAt.getTime() !== expected.updatedAt.getTime())
+        ) {
+          throw new ConflictException('Order was changed by another request');
+        }
 
         const allowed = VALID_STATUS_TRANSITIONS[current.status];
         if (!allowed.includes(dto.status)) {

@@ -174,7 +174,7 @@ test.describe('Public Booking → Admin Verification', () => {
     }
 
     // Confirmation screen
-    await expect(page.getByText('Booking Confirmed!')).toBeVisible({
+    await expect(page.getByText('Awaiting confirmation')).toBeVisible({
       timeout: 10_000,
     });
     await expect(page.getByText(data.firstName)).toBeVisible();
@@ -203,7 +203,7 @@ test.describe('Public Booking → Admin Verification', () => {
       return;
     }
 
-    await expect(page.getByText('Booking Confirmed!')).toBeVisible({
+    await expect(page.getByText('Awaiting confirmation')).toBeVisible({
       timeout: 10_000,
     });
 
@@ -247,7 +247,7 @@ test.describe('Public Booking → Admin Verification', () => {
       return;
     }
 
-    await expect(page.getByText('Booking Confirmed!')).toBeVisible({
+    await expect(page.getByText('Awaiting confirmation')).toBeVisible({
       timeout: 10_000,
     });
 
@@ -409,7 +409,7 @@ test.describe('Public Booking — Form Validation', () => {
     }
 
     // Confirmation screen should show all entered data
-    await expect(page.getByText('Booking Confirmed!')).toBeVisible({
+    await expect(page.getByText('Awaiting confirmation')).toBeVisible({
       timeout: 10_000,
     });
     await expect(page.getByText(data.firstName)).toBeVisible();

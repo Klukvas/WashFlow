@@ -11,13 +11,13 @@ export class BookingConfirmationProducer {
   async scheduleConfirmationTimeout(
     orderId: string,
     tenantId: string,
-    timeoutMinutes: number,
+    deadline: Date,
   ) {
     await this.queue.add(
       'confirmation-timeout',
       { orderId, tenantId },
       {
-        delay: timeoutMinutes * 60000,
+        delay: Math.max(0, deadline.getTime() - Date.now()),
         attempts: 3,
         backoff: { type: 'exponential', delay: 5000 },
         removeOnComplete: 100,

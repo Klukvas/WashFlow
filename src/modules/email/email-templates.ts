@@ -130,13 +130,20 @@ export function orderConfirmationTemplate(data: OrderConfirmationData): string {
     )
     .join('');
 
+  const heading = data.isPendingConfirmation
+    ? 'Awaiting Confirmation'
+    : 'Order Confirmed';
+  const intro = data.isPendingConfirmation
+    ? 'We received your booking request. It is not confirmed yet: the car wash still needs to confirm it. If it is not confirmed in time, it will be cancelled. Here are the details:'
+    : 'Your order has been confirmed. Here are the details:';
+
   const content = `
-    <h2 style="margin:0 0 16px;color:${TEXT_COLOR};font-size:20px;font-weight:600;">Order Confirmed</h2>
+    <h2 style="margin:0 0 16px;color:${TEXT_COLOR};font-size:20px;font-weight:600;">${heading}</h2>
     <p style="margin:0 0 16px;color:${TEXT_COLOR};font-size:14px;line-height:1.6;">
       Hi ${escapeHtml(data.clientName)},
     </p>
     <p style="margin:0 0 24px;color:${TEXT_COLOR};font-size:14px;line-height:1.6;">
-      Your order has been confirmed. Here are the details:
+      ${intro}
     </p>
     <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 24px;border:1px solid ${BORDER_COLOR};border-radius:6px;overflow:hidden;">
       <tr>

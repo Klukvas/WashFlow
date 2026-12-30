@@ -239,6 +239,9 @@ ids preserve their stored values, including legacy null assignments; explicit nu
 Stored duration, branch, services/prices, total, payments and status are preserved. The scoped
 row lock and resource reservation share one transaction. A committed change emits exactly one
 `order.rescheduled` for audit/realtime; a no-op emits none. No created/status event is reused.
+When the order is still `BOOKED_PENDING_CONFIRMATION`, `JobsSubscriber` schedules a new
+confirmation-timeout job; the 30-minute window restarts from `updatedAt` and counts only
+inside branch working hours (see Jobs below). Reschedule does not send email.
 
 `GET /orders/schedule` returns the whole overlapping branch-local day without contact or
 payment data. It excludes deleted/cancelled/no-show orders but retains completed history.
@@ -445,8 +448,13 @@ DTO: matching a stored phone/plate does not authenticate ownership of historical
 Stored email, notes, internal client/vehicle/employee/tenant ids, password hashes and full
 relations are not returned. Both public routes use the same contract.
 
-Because `source === 'WEB'`, the order starts as `BOOKED_PENDING_CONFIRMATION` and a
-30-minute confirmation-timeout job is queued.
+Because `source === 'WEB'`, the order starts as `BOOKED_PENDING_CONFIRMATION`. The public
+success screen and order-confirmation email say the booking is **awaiting confirmation**, not
+final. A confirmation-timeout job is queued when a computable deadline exists: 30 minutes of
+**branch working time** from `updatedAt` (creation or reschedule), in the branch timezone.
+There is no auto-cancel when working hours are missing/invalid, when the deadline would fall
+on or after `scheduledStart`, or after the visit has started. Timeout cancellation goes through
+`OrdersService.updateStatus` (audit, realtime, staff UI, cancellation email via status change).
 
 Rate limits are declared per route (`@Throttle`) — see the caveat in
 [architecture.md](./architecture.md#guards-in-order) about the `default` throttler name.
@@ -465,8 +473,10 @@ Services emit `DomainEvent`s; subscribers do the work. Full catalogue, emitters 
 - **Realtime** — `RealtimeSubscriber` emits `order.created`, `order.rescheduled`,
   `order.status_changed`, `order.cancelled` to `tenant:{id}` and, when present, `branch:{id}`.
 - **Jobs** — `JobsSubscriber` queues an order-confirmation notification and an analytics record
-  on `order.created` (plus a 30-minute confirmation timeout for `WEB` orders), and a
-  status-update notification on `order.status_changed`.
+  on `order.created`, schedules a working-hours confirmation timeout for `WEB` orders (and again
+  on `order.rescheduled` while still pending), and a status-update notification on
+  `order.status_changed`. `BookingConfirmationProcessor` re-reads the order when a timeout fires:
+  too early → re-queue; due → `updateStatus` cancel; otherwise no-op.
 
 ---
 

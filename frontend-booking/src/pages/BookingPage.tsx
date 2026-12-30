@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useBookingSelection } from '@/utils/booking-selection';
 import {
-  Check,
+  Check, Clock,
   CalendarPlus,
   Printer,
   Loader2,
@@ -232,15 +232,15 @@ export function BookingPage() {
       <Card className="mx-auto max-w-lg">
         <CardContent className="py-8">
           <div className="mb-6 text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/10">
-              <Check className="h-8 w-8 text-success" />
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-warning/10">
+              <Clock className="h-8 w-8 text-warning" />
             </div>
-            <h2 className="mb-1 text-xl font-bold">{t('confirmedTitle')}</h2>
+            <h2 className="mb-1 text-xl font-bold">{t('pendingTitle')}</h2>
             <p className="mb-2 font-mono text-sm font-semibold text-primary">
               {t('orderNumber', { id: orderShortId })}
             </p>
             <p className="text-sm text-muted-foreground">
-              {t('confirmedMessage')}
+              {t('pendingMessage')}
             </p>
           </div>
 
