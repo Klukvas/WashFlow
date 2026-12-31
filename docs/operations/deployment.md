@@ -13,6 +13,10 @@ The remote user needs Docker/Compose access, Python 3.11+, write access to the e
 be regular non-symlink `/opt/washflow/docker-compose.yml` and `.env`. Their contents are never
 printed or copied; their hashes and the running project/container/image/mount metadata are
 recorded in a fresh private `releases/<full-sha>-<run-id>-<attempt>/preflight.json`.
+Preflight inspects every host container with a health-tolerant template so unrelated containers
+without a Docker healthcheck cannot abort deployment; WashFlow stack services still require
+`healthy` (or the narrow frontend exception). Remote command failures return static reason codes
+such as `container_inspection_failed` or `image_pull_failed` instead of raw subprocess output.
 
 Before any app update, the helper requires exactly one running backend/frontend/
 PostgreSQL/Redis service in the same existing Compose project and directory, no other

@@ -78,7 +78,8 @@ def require(condition, code):
         raise Refusal(code)
 
 
-def run(args, *, data=None, input_file=None, output=None, timeout=60):
+def run(args, *, data=None, input_file=None, output=None, timeout=60,
+        failure='command_failed_output_withheld'):
     # Own process groups prevent a timed-out docker/ssh child from remaining live.
     proc = subprocess.Popen(args, stdin=input_file or (subprocess.PIPE if data is not None else subprocess.DEVNULL),
                             stdout=output or subprocess.PIPE, stderr=subprocess.PIPE,
@@ -93,7 +94,7 @@ def run(args, *, data=None, input_file=None, output=None, timeout=60):
             os.killpg(proc.pid, signal.SIGKILL)
             proc.communicate()
         raise Refusal('command_interrupted_or_timed_out') from None
-    require(proc.returncode == 0, 'command_failed_output_withheld')
+    require(proc.returncode == 0, failure)
     return stdout or b''
 
 

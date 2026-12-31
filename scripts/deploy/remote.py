@@ -18,7 +18,7 @@ from common import (FRONTEND_HEALTH_TEST, Refusal, catalog_hash, digest, fronten
                     require, run, save_json, verify_uploads, wait_until)
 
 META = '''{"id":{{json .Id}},"image":{{json .Image}},"running":{{json .State.Running}},
-"health":{{if .State.Health}}{{json .State.Health.Status}}{{else}}"missing"{{end}},
+"health":{{with index .State "Health"}}{{json .Status}}{{else}}"missing"{{end}},
 "project":{{json (index .Config.Labels "com.docker.compose.project")}},
 "service":{{json (index .Config.Labels "com.docker.compose.service")}},
 "oneoff":{{json (index .Config.Labels "com.docker.compose.oneoff")}},
@@ -44,13 +44,16 @@ class Deployment:
         self.new = {}
 
     def containers(self):
-        ids = run(['docker', 'ps', '-aq'], timeout=30).decode().split()
-        return [json.loads(run(['docker', 'inspect', '--format', META, cid])) for cid in ids]
+        ids = run(['docker', 'ps', '-aq'], timeout=30,
+                  failure='container_inspection_failed').decode().split()
+        return [json.loads(run(['docker', 'inspect', '--format', META, cid],
+                               failure='container_inspection_failed')) for cid in ids]
 
     def postgres(self, sql):
         wrapped = b"BEGIN READ ONLY; SET LOCAL statement_timeout='30s';\n" + sql + b'\nCOMMIT;'
         return run(['docker', 'exec', '-i', self.old['postgres']['id'], 'sh', '-c',
-                    'exec psql -XqAt --no-password -v ON_ERROR_STOP=1 ' + AUTH], data=wrapped)
+                    'exec psql -XqAt --no-password -v ON_ERROR_STOP=1 ' + AUTH], data=wrapped,
+                   failure='database_query_failed')
 
     def db_info(self):
         return json.loads(self.postgres(b'''SELECT json_build_object(
@@ -75,7 +78,7 @@ class Deployment:
         # catalog.sql owns a READ ONLY transaction and emits one JSON document.
         raw = run(['docker', 'exec', '-i', self.old['postgres']['id'], 'sh', '-c',
                    'exec psql -XqAt --no-password -v ON_ERROR_STOP=1 ' + AUTH],
-                  data=(self.release / 'catalog.sql').read_bytes())
+                  data=(self.release / 'catalog.sql').read_bytes(), failure='database_query_failed')
         require(catalog_hash(raw) == self.expected['schema_hash'], 'schema_drift')
 
     def unchanged(self):
@@ -122,7 +125,8 @@ class Deployment:
                 {'backend', 'frontend', 'postgres', 'redis'}, 'unexpected_project_topology')
         self.old = {x['service']: x for x in current}
         command = json.loads(run(['docker', 'inspect', '--format', '{{json .Config.Cmd}}',
-                                  self.old['backend']['id']]))
+                                  self.old['backend']['id']],
+                                 failure='container_inspection_failed'))
         require(command in [['sh', '-c', 'npx prisma migrate deploy && node dist/main.js'],
                             ['node', 'dist/main.js']], 'unknown_backend_command')
         require(all(c['health'] == 'healthy' for c in current if c['service'] != 'frontend'),
@@ -163,25 +167,29 @@ class Deployment:
                 'unexpected_backend_mount')
         self.only_writers()
         info = json.loads(run(['docker', 'info', '--format',
-                              '{"os":{{json .OSType}},"arch":{{json .Architecture}}}']))
+                              '{"os":{{json .OSType}},"arch":{{json .Architecture}}}'],
+                               failure='container_inspection_failed'))
         require(info['os'] == 'linux', 'linux_docker_required')
         arch = {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(info['arch'], info['arch'])
         require(arch in {'amd64', 'arm64'}, 'unsupported_architecture')
         db = self.db_info()
         require(db['major'] == 16 and db['encoding'] == 'UTF8', 'postgres16_utf8_required')
-        require(run(['docker', 'exec', self.old['postgres']['id'], 'pg_restore', '--version']).startswith(
+        require(run(['docker', 'exec', self.old['postgres']['id'], 'pg_restore', '--version'],
+                      failure='postgres_tools_check_failed').startswith(
             b'pg_restore (PostgreSQL) 16.'), 'pg_restore16_required')
-        run(['docker', 'compose', 'version'])
+        run(['docker', 'compose', 'version'], failure='compose_unavailable')
         upload_kib = int(run(['docker', 'exec', self.old['backend']['id'],
-                              'du', '-sk', '/app/uploads']).decode().split()[0])
+                              'du', '-sk', '/app/uploads'],
+                             failure='uploads_size_check_failed').decode().split()[0])
         required = 2 * (db['size'] + upload_kib * 1024) + 2 * 1024**3
         require(shutil.disk_usage(self.root).free >= required, 'insufficient_disk_for_backup')
         require((os.cpu_count() or 0) >= 1 and linux_available_memory() >= 256 * 1024**2,
                 'insufficient_host_capacity')
         self.schema_gate()
         for service, ref in self.refs.items():
-            run(['docker', 'pull', ref], timeout=600)
-            image = json.loads(run(['docker', 'image', 'inspect', '--format', IMAGE, ref]))
+            run(['docker', 'pull', ref], timeout=600, failure='image_pull_failed')
+            image = json.loads(run(['docker', 'image', 'inspect', '--format', IMAGE, ref],
+                                   failure='image_inspection_failed'))
             require(image['os'] == 'linux' and image['arch'] == arch, 'new_image_platform_mismatch')
             require(image['revision'] == self.revision and image['digests'], 'new_image_revision_missing')
             require(re.fullmatch(r'sha256:[0-9a-f]{64}', image['id']), 'invalid_image_id')
@@ -210,15 +218,17 @@ class Deployment:
 
     def healthy(self, service, image=None):
         ids = run(['docker', 'ps', '-q', '--filter', 'label=com.docker.compose.project=' + self.project,
-                   '--filter', 'label=com.docker.compose.service=' + service]).decode().split()
+                   '--filter', 'label=com.docker.compose.service=' + service],
+                  failure='container_inspection_failed').decode().split()
         if len(ids) != 1:
             return False
-        meta = json.loads(run(['docker', 'inspect', '--format', META, ids[0]]))
+        meta = json.loads(run(['docker', 'inspect', '--format', META, ids[0]],
+                              failure='container_inspection_failed'))
         return meta['running'] and meta['health'] == 'healthy' and (image is None or meta['image'] == image)
 
     def activate(self, override, images):
         run(self.compose(override) + ['up', '-d', '--force-recreate', '--no-deps', '--no-build', '--pull', 'never',
-                                     'backend', 'frontend'], timeout=180)
+                                     'backend', 'frontend'], timeout=180, failure='app_start_failed')
         for service in self.refs:
             wait_until(lambda: self.healthy(service, images[service]), seconds=180)
 
@@ -227,7 +237,8 @@ class Deployment:
         self.only_writers()
         self.schema_gate()
         self.phase = 'stopped'  # Set before stop: partial/timeout stop still needs resume.
-        run(['docker', 'stop', '--time', '45', self.old['backend']['id']], timeout=60)
+        run(['docker', 'stop', '--time', '45', self.old['backend']['id']], timeout=60,
+            failure='backend_stop_failed')
         self.only_writers(stopped=True)
         self.schema_gate()
         self.unchanged()
@@ -238,14 +249,14 @@ class Deployment:
         with (backup / 'database.dump').open('xb') as stream:
             run(['docker', 'exec', self.old['postgres']['id'], 'sh', '-c',
                  'exec pg_dump --format=custom --no-owner --no-acl --no-password ' + AUTH],
-                output=stream, timeout=1800)
+                output=stream, timeout=1800, failure='backup_command_failed')
         with (backup / 'uploads.tar').open('xb') as stream:
             run(['docker', 'cp', self.old['backend']['id'] + ':/app/uploads/.', '-'],
-                output=stream, timeout=1800)
+                output=stream, timeout=1800, failure='backup_command_failed')
         with (backup / 'database.dump').open('rb') as stream:
             # Existing private postgres container; no DB connection or restore mutation.
             run(['docker', 'exec', '-i', self.old['postgres']['id'], 'pg_restore', '--list'],
-                input_file=stream, timeout=120)
+                input_file=stream, timeout=120, failure='backup_command_failed')
         uploads = verify_uploads(backup / 'uploads.tar')
         self.only_writers(stopped=True)
         self.unchanged()
