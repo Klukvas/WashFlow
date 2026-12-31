@@ -7,6 +7,8 @@ import io
 import json
 import os
 from pathlib import Path
+import re
+import uuid
 import signal
 import sys
 import tarfile
@@ -57,7 +59,8 @@ class DockerFixture:
                                 'files': str(root / 'docker-compose.yml'),
                                 'mounts': [copy.deepcopy(self.upload)] if name == 'backend' else []}
 
-    def __call__(self, args, *, data=None, input_file=None, output=None, timeout=60):
+    def __call__(self, args, *, data=None, input_file=None, output=None, timeout=60,
+                 failure='command_failed_output_withheld'):
         args = [str(x) for x in args]
         self.calls.append(args)
         result = b''
@@ -136,7 +139,11 @@ class DockerFixture:
                     if self.fail == 'interrupt':
                         raise KeyboardInterrupt()
                     raise common.Refusal('synthetic_partial_compose')
-        elif args[:2] == ['docker', 'pull'] or args == ['docker', 'compose', 'version']:
+        elif args[:2] == ['docker', 'pull']:
+            if self.fail == 'pull':
+                # Echo the caller's code like common.run does, so the test proves remote.py passes it.
+                raise common.Refusal(failure)
+        elif args == ['docker', 'compose', 'version']:
             pass
         else:
             raise AssertionError('Unexpected fixture command: ' + repr(args))
@@ -282,6 +289,31 @@ class DeploymentTests(unittest.TestCase):
                 with self.assertRaises(common.Refusal): self.deployment.execute()
                 self.no_update()
                 self.fixture.rows, self.fixture.schema = original, CATALOG
+
+    def test_unrelated_running_container_with_missing_health_does_not_block_deploy(self):
+        self.fixture.items['foreign'] = {
+            'id': 'foreign', 'image': 'alpine:latest', 'running': True, 'health': 'missing',
+            'project': None, 'service': None, 'oneoff': None, 'directory': None, 'files': None,
+            'mounts': []}
+        self.deployment.execute()
+        self.assertEqual(self.deployment.phase, 'complete')
+
+    def test_washflow_services_with_missing_health_refused_before_stop(self):
+        for service in ['backend', 'postgres', 'redis']:
+            with self.subTest(service=service):
+                self.setUp()
+                self.fixture.items[service]['health'] = 'missing'
+                with self.assertRaisesRegex(common.Refusal, 'existing_stack_not_healthy'):
+                    self.deployment.execute()
+                self.no_update()
+
+    def test_image_pull_failure_before_stop_and_allowlisted(self):
+        self.fixture.fail = 'pull'
+        with self.assertRaisesRegex(common.Refusal, '^image_pull_failed$'):
+            self.deployment.execute()
+        self.assertTrue(any(c[:2] == ['docker', 'pull'] for c in self.fixture.calls))
+        self.no_update()
+        self.assertIn('image_pull_failed', transport.REASONS)
 
     def test_other_upload_writer_and_platform_mismatch_fail_before_stop(self):
         self.fixture.items['other'] = {**self.fixture.items['frontend'], 'id':'other',
@@ -487,6 +519,55 @@ class ProtocolTests(unittest.TestCase):
             common.run([sys.executable,'-c','import sys;print("PRIVATE_SENTINEL");sys.exit(1)'])
         with self.assertRaisesRegex(common.Refusal,'command_interrupted_or_timed_out'):
             common.run([sys.executable,'-c','import time;time.sleep(10)'],timeout=0.03)
+
+    def test_run_nonzero_exit_uses_failure_code_without_raw_stderr(self):
+        sentinel = 'PRIVATE_DEPLOY_STDERR_SENTINEL'
+        with self.assertRaises(common.Refusal) as ctx:
+            common.run([sys.executable, '-c',
+                        f'import sys; sys.stderr.write({sentinel!r}); sys.exit(2)'],
+                       failure='container_inspection_failed')
+        self.assertEqual(str(ctx.exception), 'container_inspection_failed')
+        self.assertNotIn(sentinel, str(ctx.exception))
+        with self.assertRaisesRegex(common.Refusal, 'command_failed_output_withheld'):
+            common.run([sys.executable, '-c', 'import sys; sys.exit(3)'])
+
+    def test_remote_failure_codes_are_allowlisted(self):
+        source = (ROOT / 'scripts/deploy/remote.py').read_text()
+        codes = set(re.findall(r"failure='([^']+)'", source))
+        self.assertTrue(codes)
+        self.assertLessEqual(codes, transport.REASONS)
+
+
+@unittest.skipUnless(os.environ.get('WASHFLOW_DEPLOY_DOCKER_TEST') == '1',
+                     'opt-in real Docker META inspect regression')
+class DockerMetaRegressionTests(unittest.TestCase):
+    def test_meta_inspect_tolerates_missing_and_present_health(self):
+        # Docker fills State.Health only when a container with a healthcheck starts,
+        # so both containers are started: that is the state META sees on a real host.
+        tag = uuid.uuid4().hex
+        cases = [
+            ('washflow-meta-no-health-' + tag, [], {'missing'}),
+            ('washflow-meta-health-' + tag,
+             ['--health-cmd', 'true', '--health-interval', '1m'], {'starting', 'healthy'}),
+        ]
+        for name, health_args, expected in cases:
+            cid = common.run(['docker', 'run', '-d', '--name', name, '--network', 'none',
+                              *health_args, '--entrypoint', 'sleep', 'postgres:16-alpine', '120'],
+                             timeout=120).decode().strip()
+            self.addCleanup(self._remove_container, cid)
+            self.assertRegex(cid, r'^[0-9a-f]{64}$')
+            meta = json.loads(common.run(['docker', 'inspect', '--format', remote.META, cid],
+                                         timeout=30))
+            self.assertEqual(meta['id'], cid)
+            self.assertTrue(meta['running'])
+            self.assertIn(meta['health'], expected, name)
+
+    @staticmethod
+    def _remove_container(cid):
+        try:
+            common.run(['docker', 'rm', '-f', '-v', cid], timeout=30)
+        except common.Refusal:
+            pass
 
 
 if __name__=='__main__':unittest.main()
