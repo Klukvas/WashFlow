@@ -1,5 +1,9 @@
 {
   "selectTimeAgain": "Availability has changed. Please choose an available time again.",
+  "calendar": {
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
+  },
   "title": "Book an Appointment",
   "pendingTitle": "Awaiting confirmation",
   "pendingMessage": "We received your booking request. It becomes final only after the car wash confirms it. If it is not confirmed in time, the booking will be cancelled.",
