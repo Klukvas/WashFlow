@@ -68,7 +68,7 @@
       },
       "billing": {
         "title": "Subscription Billing",
-        "desc": "Four pricing tiers with per-resource add-ons. Upgrade and downgrade without disrupting your operations.",
+        "desc": "Three paid plans with per-resource add-ons. Upgrade and downgrade without disrupting your operations.",
         "tag": "Plans · Add-ons"
       },
       "analytics": {
@@ -145,28 +145,26 @@
   "pricing": {
     "label": "Pricing",
     "title": "Start free. Scale as you grow.",
-    "subtitle": "30-day trial on every account. Annual billing saves 2 months. Add-ons available on Starter & Business.",
+    "subtitle": "30-day trial on every account. All plans have the same features, only the limits differ. Annual billing saves 2 months.",
     "popular": "Most popular",
     "period": "/ mo",
-    "note": "All plans include a 30-day free trial · No credit card required · Annual billing: 2 months free",
+    "note": "Trial limits: 15 users, 3 branches, 10 work posts, 20 services · No credit card required · Annual billing: 2 months free",
     "plans": {
       "starter": {
         "name": "Starter",
         "desc": "For small single-location operators.",
         "price": "$29",
         "features": [
-          "15 users included",
-          "3 branches",
-          "10 work posts",
-          "20 services",
-          "Public booking widget",
+          "5 users included",
+          "1 branch",
+          "5 work posts",
+          "15 services",
+          "Online booking page",
           "Real-time dashboard",
+          "Analytics & CSV export",
           "Per-resource add-ons"
         ],
-        "naFeatures": [
-          "Custom domain",
-          "Priority support"
-        ],
+        "naFeatures": [],
         "cta": "Start free trial"
       },
       "business": {
@@ -174,37 +172,34 @@
         "desc": "For growing multi-location chains.",
         "price": "$79",
         "features": [
-          "50 users included",
-          "10 branches",
-          "40 work posts",
-          "100 services",
-          "Public booking widget",
+          "25 users included",
+          "5 branches",
+          "25 work posts",
+          "50 services",
+          "Online booking page",
           "Real-time dashboard",
-          "Per-resource add-ons",
-          "Analytics & CSV export"
+          "Analytics & CSV export",
+          "Per-resource add-ons"
         ],
-        "naFeatures": [
-          "Priority support"
-        ],
+        "naFeatures": [],
         "cta": "Start free trial"
       },
       "enterprise": {
         "name": "Enterprise",
-        "desc": "Unlimited everything, white-glove support.",
+        "desc": "For large networks with unlimited users and services.",
         "price": "$199",
         "features": [
           "Unlimited users",
-          "Unlimited branches",
-          "Unlimited work posts",
+          "25 branches",
+          "100 work posts",
           "Unlimited services",
-          "Public booking widget",
-          "Full analytics suite",
-          "CSV + audit export",
-          "Custom domain",
-          "Priority support + SLA"
+          "Online booking page",
+          "Real-time dashboard",
+          "Analytics & CSV export",
+          "Per-resource add-ons"
         ],
         "naFeatures": [],
-        "cta": "Contact sales"
+        "cta": "Start free trial"
       }
     }
   },
