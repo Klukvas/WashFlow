@@ -85,6 +85,6 @@ Most owners notice more filled off-hours slots within the first two or three wee
 
 ## Ready to try?
 
-WashFlow's online booking widget takes about five minutes to set up. Start your free trial, share your booking page, and watch your off-hours slots fill in. If you're still weighing platforms, see our guide to the [best car wash management software in 2026](/blog/best-car-wash-management-software-2026).
+WashFlow's online booking widget takes about five minutes to set up. Start your free trial, share your booking page, and watch your off-hours slots fill in. If you're still weighing platforms, see our guide to the [best car wash management software](/blog/best-car-wash-management-software).
 
 [Get started free](/) — no credit card required.

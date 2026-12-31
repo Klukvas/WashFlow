@@ -1,7 +1,7 @@
 import { useParams, Link, Navigate } from 'react-router';
-import Markdown from 'react-markdown';
 import { ArrowLeft, Calendar } from 'lucide-react';
 import { Seo } from '@/shared/components/Seo';
+import { BlogContent } from '../components/BlogContent';
 import { getPostBySlug } from '../blog-loader';
 
 export function BlogPostPage() {
@@ -18,7 +18,9 @@ export function BlogPostPage() {
         title={post.title}
         description={post.description}
         path={`/blog/${post.slug}`}
-        image={post.image ? `https://washflow.solutions${post.image}` : undefined}
+        image={
+          post.image ? `https://washflow.solutions${post.image}` : undefined
+        }
         lang={post.lang}
         article={{
           publishedTime: post.date,
@@ -55,56 +57,7 @@ export function BlogPostPage() {
         })}
       </div>
 
-      <div className="prose prose-neutral dark:prose-invert max-w-none">
-        <Markdown
-          components={{
-            h2: ({ children }) => (
-              <h2 className="mb-4 mt-10 text-2xl font-bold">{children}</h2>
-            ),
-            h3: ({ children }) => (
-              <h3 className="mb-3 mt-8 text-xl font-semibold">{children}</h3>
-            ),
-            p: ({ children }) => (
-              <p className="mb-4 text-muted-foreground leading-relaxed">
-                {children}
-              </p>
-            ),
-            ul: ({ children }) => (
-              <ul className="mb-4 list-disc space-y-2 pl-6 text-muted-foreground">
-                {children}
-              </ul>
-            ),
-            ol: ({ children }) => (
-              <ol className="mb-4 list-decimal space-y-2 pl-6 text-muted-foreground">
-                {children}
-              </ol>
-            ),
-            li: ({ children }) => (
-              <li className="leading-relaxed">{children}</li>
-            ),
-            strong: ({ children }) => (
-              <strong className="font-semibold text-foreground">
-                {children}
-              </strong>
-            ),
-            a: ({ href, children }) => (
-              <Link
-                to={href ?? '/'}
-                className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
-              >
-                {children}
-              </Link>
-            ),
-            blockquote: ({ children }) => (
-              <blockquote className="my-6 border-l-4 border-primary/30 pl-4 italic text-muted-foreground">
-                {children}
-              </blockquote>
-            ),
-          }}
-        >
-          {post.content}
-        </Markdown>
-      </div>
+      <BlogContent content={post.content} />
 
       <div className="mt-12 border-t border-border pt-8">
         <Link

@@ -19,7 +19,7 @@ Stop guessing. Look at your actual booking and order data from the past 3-6 mont
 - **How does weather affect volume?** — sunny days after rain are your highest-demand windows
 - **Are there seasonal patterns?** — spring and fall often see more traffic than mid-winter
 
-If you're using [car wash management software](/blog/best-car-wash-management-software-2026), this data is already in your analytics dashboard. If you're not tracking it yet, start now — even a simple spreadsheet beats guessing.
+If you're using [car wash management software](/blog/best-car-wash-management-software), this data is already in your analytics dashboard. If you're not tracking it yet, start now — even a simple spreadsheet beats guessing.
 
 ## 2. Use Scheduling Software Instead of Spreadsheets
 
